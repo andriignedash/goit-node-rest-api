@@ -1,0 +1,103 @@
+{
+  "info": {
+    "name": "GoIT Node REST API (HW02)",
+    "_postman_id": "f1c12345-6789-4321-abcd-ef0987654321",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET all contacts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/contacts",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "contacts"]
+        }
+      }
+    },
+    {
+      "name": "GET contact by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/contacts/{{contactId}}",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "contacts", "{{contactId}}"]
+        }
+      }
+    },
+    {
+      "name": "POST create contact",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mango\",\n  \"email\": \"mango@gmail.com\",\n  \"phone\": \"322-22-22\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/contacts",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "contacts"]
+        }
+      }
+    },
+    {
+      "name": "PUT update contact",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"111-22-33\"\n}"
+        },
+        "url": {
+          "raw": "http://localhost:3000/api/contacts/{{contactId}}",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "contacts", "{{contactId}}"]
+        }
+      }
+    },
+    {
+      "name": "DELETE contact",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "http://localhost:3000/api/contacts/{{contactId}}",
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "3000",
+          "path": ["api", "contacts", "{{contactId}}"]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "contactId",
+      "value": "05olLMgyVQdWRwgKfg5J6"
+    }
+  ]
+}
