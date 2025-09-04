@@ -5,12 +5,15 @@ const {
   deleteContact,
   createContact,
   editContact,
+  updateStatusContact,
 } = require("../controllers/contactsControllers");
 
 const {
   createContactSchema,
   updateContactSchema,
+  updateFavoriteSchema,
 } = require("../schemas/contactsSchemas");
+
 const validateBody = require("../helpers/validateBody");
 
 const router = express.Router();
@@ -29,5 +32,12 @@ router.post("/", validateBody(createContactSchema), createContact);
 
 // PUT /api/contacts/:id
 router.put("/:id", validateBody(updateContactSchema), editContact);
+
+// PATCH /api/contacts/:id/favorite
+router.patch(
+  "/:id/favorite",
+  validateBody(updateFavoriteSchema),
+  updateStatusContact
+);
 
 module.exports = router;

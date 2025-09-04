@@ -1,81 +1,94 @@
-const {
-  listContacts,
-  getContactById,
-  removeContact,
-  addContact,
-  updateContact,
-} = require("../services/contactsServices");
-const HttpError = require("../helpers/HttpError");
+const Contact = require("../models/contact");
 
+// GET /api/contacts
 async function getAllContacts(req, res, next) {
   try {
-    const contacts = await listContacts();
-    return res.status(200).json(contacts);
-  } catch (err) {
-    next(err);
+    const contacts = await Contact.findAll();
+    res.json(contacts);
+  } catch (e) {
+    next(e);
   }
 }
 
+// GET /api/contacts/:id
 async function getContact(req, res, next) {
   try {
     const { id } = req.params;
-    const contact = await getContactById(id);
-    if (!contact) {
-      return res.status(404).json({ message: "Not found" });
-    }
-    return res.status(200).json(contact);
-  } catch (err) {
-    next(err);
+    const contact = await Contact.findByPk(id);
+    if (!contact) return res.status(404).json({ message: "Not found" });
+    res.json(contact);
+  } catch (e) {
+    next(e);
   }
 }
 
-async function deleteContact(req, res, next) {
-  try {
-    const { id } = req.params;
-    const removed = await removeContact(id);
-    if (!removed) {
-      return res.status(404).json({ message: "Not found" });
-    }
-    return res.status(200).json(removed);
-  } catch (err) {
-    next(err);
-  }
-}
-
+// POST /api/contacts
 async function createContact(req, res, next) {
   try {
-    const { name, email, phone } = req.body;
-    const created = await addContact(name, email, phone);
-    return res.status(201).json(created);
-  } catch (err) {
-    next(err);
+    const { name, email, phone, favorite } = req.body;
+    const created = await Contact.create({ name, email, phone, favorite });
+    res.status(201).json(created);
+  } catch (e) {
+    next(e);
   }
 }
 
+// PUT /api/contacts/:id
 async function editContact(req, res, next) {
   try {
     const { id } = req.params;
+    const contact = await Contact.findByPk(id);
+    if (!contact) return res.status(404).json({ message: "Not found" });
 
-    if (!req.body || Object.keys(req.body).length === 0) {
-      return res
-        .status(400)
-        .json({ message: "Body must have at least one field" });
-    }
+    const { name, email, phone, favorite } = req.body;
+    contact.name = name ?? contact.name;
+    contact.email = email ?? contact.email;
+    contact.phone = phone ?? contact.phone;
+    if (typeof favorite !== "undefined") contact.favorite = favorite;
 
-    const updated = await updateContact(id, req.body);
-    if (!updated) {
-      return res.status(404).json({ message: "Not found" });
+    await contact.save();
+    res.json(contact);
+  } catch (e) {
+    next(e);
+  }
+}
+
+// DELETE /api/contacts/:id
+async function deleteContact(req, res, next) {
+  try {
+    const { id } = req.params;
+    const contact = await Contact.findByPk(id);
+    if (!contact) return res.status(404).json({ message: "Not found" });
+    await contact.destroy();
+    res.json({ message: "contact deleted" });
+  } catch (e) {
+    next(e);
+  }
+}
+
+// PATCH /api/contacts/:id/favorite
+async function updateStatusContact(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { favorite } = req.body;
+    if (typeof favorite === "undefined") {
+      return res.status(400).json({ message: "Missing field favorite" });
     }
-    return res.status(200).json(updated);
-  } catch (err) {
-    next(err);
+    const contact = await Contact.findByPk(id);
+    if (!contact) return res.status(404).json({ message: "Not found" });
+    contact.favorite = Boolean(favorite);
+    await contact.save();
+    res.json(contact);
+  } catch (e) {
+    next(e);
   }
 }
 
 module.exports = {
   getAllContacts,
   getContact,
-  deleteContact,
   createContact,
   editContact,
+  deleteContact,
+  updateStatusContact,
 };
