@@ -1,43 +1,15 @@
 const express = require("express");
-const {
-  getAllContacts,
-  getContact,
-  deleteContact,
-  createContact,
-  editContact,
-  updateStatusContact,
-} = require("../controllers/contactsControllers");
-
-const {
-  createContactSchema,
-  updateContactSchema,
-  updateFavoriteSchema,
-} = require("../schemas/contactsSchemas");
-
-const validateBody = require("../helpers/validateBody");
+const ctrl = require("../controllers/contactsControllers");
+const auth = require("../middlewares/auth");
 
 const router = express.Router();
 
-// GET /api/contacts
-router.get("/", getAllContacts);
+router.use(auth);
 
-// GET /api/contacts/:id
-router.get("/:id", getContact);
-
-// DELETE /api/contacts/:id
-router.delete("/:id", deleteContact);
-
-// POST /api/contacts
-router.post("/", validateBody(createContactSchema), createContact);
-
-// PUT /api/contacts/:id
-router.put("/:id", validateBody(updateContactSchema), editContact);
-
-// PATCH /api/contacts/:id/favorite
-router.patch(
-  "/:id/favorite",
-  validateBody(updateFavoriteSchema),
-  updateStatusContact
-);
+router.get("/", ctrl.getAllContacts);
+router.get("/:id", ctrl.getContactById);
+router.post("/", ctrl.addContact);
+router.put("/:id", ctrl.updateContact);
+router.delete("/:id", ctrl.deleteContact);
 
 module.exports = router;

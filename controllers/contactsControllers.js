@@ -1,94 +1,91 @@
-const Contact = require("../models/contact");
+const { Contact } = require("../db/models");
 
-// GET /api/contacts
-async function getAllContacts(req, res, next) {
+const getAllContacts = async (req, res, next) => {
   try {
-    const contacts = await Contact.findAll();
+    const { page, limit, favorite } = req.query;
+    const where = { owner: req.user.id };
+    if (favorite !== undefined) where.favorite = favorite === "true";
+    const opts = { where };
+    if (page && limit) {
+      const p = parseInt(page, 10) || 1;
+      const l = parseInt(limit, 10) || 20;
+      opts.limit = l;
+      opts.offset = (p - 1) * l;
+    }
+    const contacts = await Contact.findAll(opts);
     res.json(contacts);
-  } catch (e) {
-    next(e);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
-// GET /api/contacts/:id
-async function getContact(req, res, next) {
+const getContactById = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const contact = await Contact.findByPk(id);
+    const contact = await Contact.findOne({
+      where: { id: req.params.id, owner: req.user.id },
+    });
     if (!contact) return res.status(404).json({ message: "Not found" });
     res.json(contact);
-  } catch (e) {
-    next(e);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
-// POST /api/contacts
-async function createContact(req, res, next) {
+const addContact = async (req, res, next) => {
   try {
-    const { name, email, phone, favorite } = req.body;
-    const created = await Contact.create({ name, email, phone, favorite });
-    res.status(201).json(created);
-  } catch (e) {
-    next(e);
+    const contact = await Contact.create({ ...req.body, owner: req.user.id });
+    res.status(201).json(contact);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
-// PUT /api/contacts/:id
-async function editContact(req, res, next) {
+const updateContact = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const contact = await Contact.findByPk(id);
+    const contact = await Contact.findOne({
+      where: { id: req.params.id, owner: req.user.id },
+    });
     if (!contact) return res.status(404).json({ message: "Not found" });
-
-    const { name, email, phone, favorite } = req.body;
-    contact.name = name ?? contact.name;
-    contact.email = email ?? contact.email;
-    contact.phone = phone ?? contact.phone;
-    if (typeof favorite !== "undefined") contact.favorite = favorite;
-
-    await contact.save();
+    await contact.update(req.body);
     res.json(contact);
-  } catch (e) {
-    next(e);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
-// DELETE /api/contacts/:id
-async function deleteContact(req, res, next) {
+const deleteContact = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const contact = await Contact.findByPk(id);
+    const contact = await Contact.findOne({
+      where: { id: req.params.id, owner: req.user.id },
+    });
     if (!contact) return res.status(404).json({ message: "Not found" });
     await contact.destroy();
     res.json({ message: "contact deleted" });
-  } catch (e) {
-    next(e);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
-// PATCH /api/contacts/:id/favorite
-async function updateStatusContact(req, res, next) {
+const updateStatusContact = async (req, res, next) => {
   try {
-    const { id } = req.params;
-    const { favorite } = req.body;
-    if (typeof favorite === "undefined") {
-      return res.status(400).json({ message: "Missing field favorite" });
-    }
-    const contact = await Contact.findByPk(id);
+    if (!("favorite" in req.body))
+      return res.status(400).json({ message: "missing field favorite" });
+    const contact = await Contact.findOne({
+      where: { id: req.params.id, owner: req.user.id },
+    });
     if (!contact) return res.status(404).json({ message: "Not found" });
-    contact.favorite = Boolean(favorite);
-    await contact.save();
+    await contact.update({ favorite: !!req.body.favorite });
     res.json(contact);
-  } catch (e) {
-    next(e);
+  } catch (err) {
+    next(err);
   }
-}
+};
 
 module.exports = {
   getAllContacts,
-  getContact,
-  createContact,
-  editContact,
+  getContactById,
+  addContact,
+  updateContact,
   deleteContact,
   updateStatusContact,
 };
