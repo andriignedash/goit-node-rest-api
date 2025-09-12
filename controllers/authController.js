@@ -1,36 +1,33 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const gravatar = require("gravatar");
+const path = require("path");
+const fs = require("fs/promises");
 const { User } = require("../db/models");
 const { registerSchema, loginSchema } = require("../schemas/authSchemas");
 
 const JWT_SECRET = process.env.JWT_SECRET || "supersecret";
 const JWT_EXPIRES = process.env.JWT_EXPIRES || "1d";
 
-// ------------------ REGISTER ------------------
 const register = async (req, res, next) => {
   try {
     const { error, value } = registerSchema.validate(req.body);
-    if (error) {
-      return res.status(400).json({ message: error.message });
-    }
-
+    if (error) return res.status(400).json({ message: error.message });
     const { email, password } = value;
-
     const existingUser = await User.findOne({ where: { email } });
-    if (existingUser) {
-      return res.status(409).json({ message: "Email in use" });
-    }
-
+    if (existingUser) return res.status(409).json({ message: "Email in use" });
     const hashPassword = await bcrypt.hash(password, 10);
+    const avatarURL = gravatar.url(email, { s: "250", d: "mp", r: "g" }, true);
     const newUser = await User.create({
       email,
       password: hashPassword,
+      avatarURL,
     });
-
     res.status(201).json({
       user: {
         email: newUser.email,
         subscription: newUser.subscription,
+        avatarURL: newUser.avatarURL,
       },
     });
   } catch (err) {
@@ -38,35 +35,26 @@ const register = async (req, res, next) => {
   }
 };
 
-// ------------------ LOGIN ------------------
 const login = async (req, res, next) => {
   try {
     const { error, value } = loginSchema.validate(req.body);
-    if (error) {
-      return res.status(400).json({ message: error.message });
-    }
-
+    if (error) return res.status(400).json({ message: error.message });
     const { email, password } = value;
     const user = await User.findOne({ where: { email } });
-    if (!user) {
+    if (!user)
       return res.status(401).json({ message: "Email or password is wrong" });
-    }
-
     const passwordMatch = await bcrypt.compare(password, user.password);
-    if (!passwordMatch) {
+    if (!passwordMatch)
       return res.status(401).json({ message: "Email or password is wrong" });
-    }
-
     const payload = { id: user.id };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES });
-
     await user.update({ token });
-
     res.json({
       token,
       user: {
         email: user.email,
         subscription: user.subscription,
+        avatarURL: user.avatarURL,
       },
     });
   } catch (err) {
@@ -92,12 +80,33 @@ const current = async (req, res, next) => {
     res.json({
       email: user.email,
       subscription: user.subscription,
+      avatarURL: user.avatarURL,
     });
   } catch (err) {
     next(err);
   }
 };
 
-module.exports = { register, login, logout, current };
+const updateAvatar = async (req, res, next) => {
+  try {
+    const user = req.user;
+    if (!user) return res.status(401).json({ message: "Not authorized" });
+    if (!req.file)
+      return res.status(400).json({ message: "Avatar file is required" });
+    const avatarsDir = path.join(__dirname, "..", "public", "avatars");
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const fileName = `${user.id}_${Date.now()}${ext}`;
+    const destPath = path.join(avatarsDir, fileName);
+    await fs.rename(req.file.path, destPath);
+    const avatarURL = `/avatars/${fileName}`;
+    await user.update({ avatarURL });
+    res.json({ avatarURL });
+  } catch (err) {
+    try {
+      if (req.file?.path) await fs.unlink(req.file.path);
+    } catch {}
+    next(err);
+  }
+};
 
-
+module.exports = { register, login, logout, current, updateAvatar };

@@ -1,9 +1,14 @@
 const express = require("express");
+const path = require("path");
+
 const contactsRouter = require("./routes/contactsRouter");
 const authRouter = require("./routes/authRouter");
 
 const app = express();
+
 app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
+app.use("/avatars", express.static(path.join(__dirname, "public", "avatars")));
 
 app.use("/api/contacts", contactsRouter);
 app.use("/api/auth", authRouter);
