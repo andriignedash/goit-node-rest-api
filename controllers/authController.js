@@ -3,7 +3,10 @@ const jwt = require("jsonwebtoken");
 const gravatar = require("gravatar");
 const path = require("path");
 const fs = require("fs/promises");
+const { randomUUID } = require("crypto");
 const { User } = require("../db/models");
+const { sendMail } = require("../services/mailer");
+const { verificationEmailTemplate } = require("../services/emailTemplates");
 const { registerSchema, loginSchema } = require("../schemas/authSchemas");
 
 const JWT_SECRET = process.env.JWT_SECRET || "supersecret";
@@ -18,11 +21,18 @@ const register = async (req, res, next) => {
     if (existingUser) return res.status(409).json({ message: "Email in use" });
     const hashPassword = await bcrypt.hash(password, 10);
     const avatarURL = gravatar.url(email, { s: "250", d: "mp", r: "g" }, true);
+    const verificationToken = randomUUID();
     const newUser = await User.create({
       email,
       password: hashPassword,
       avatarURL,
+      verify: false,
+      verificationToken,
     });
+    const { subject, text, html } = verificationEmailTemplate({
+      token: verificationToken,
+    });
+    await sendMail({ to: email, subject, text, html });
     res.status(201).json({
       user: {
         email: newUser.email,
@@ -43,6 +53,8 @@ const login = async (req, res, next) => {
     const user = await User.findOne({ where: { email } });
     if (!user)
       return res.status(401).json({ message: "Email or password is wrong" });
+    if (!user.verify)
+      return res.status(401).json({ message: "Email not verified" });
     const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch)
       return res.status(401).json({ message: "Email or password is wrong" });
@@ -109,4 +121,51 @@ const updateAvatar = async (req, res, next) => {
   }
 };
 
-module.exports = { register, login, logout, current, updateAvatar };
+const verifyEmail = async (req, res, next) => {
+  try {
+    const { verificationToken } = req.params;
+    const user = await User.findOne({ where: { verificationToken } });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    user.verify = true;
+    user.verificationToken = null;
+    await user.save();
+    return res.status(200).json({ message: "Verification successful" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resendVerify = async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    if (!email)
+      return res.status(400).json({ message: "missing required field email" });
+    const user = await User.findOne({ where: { email } });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    if (user.verify)
+      return res
+        .status(400)
+        .json({ message: "Verification has already been passed" });
+    if (!user.verificationToken) {
+      user.verificationToken = randomUUID();
+      await user.save();
+    }
+    const { subject, text, html } = verificationEmailTemplate({
+      token: user.verificationToken,
+    });
+    await sendMail({ to: email, subject, text, html });
+    return res.status(200).json({ message: "Verification email sent" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  logout,
+  current,
+  updateAvatar,
+  verifyEmail,
+  resendVerify,
+};
